@@ -1,0 +1,505 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="ROS">
+  <xacro:include filename="$(find ROS_description)/urdf/materials.xacro" />
+  <xacro:include filename="$(find ROS_description)/urdf/ROS.ros2control" />
+  <xacro:include filename="$(find ROS_description)/urdf/ROS.gazebo" />
+
+  <!-- Chassis scaling: CAD plate is ~275 x 275 mm. Target: length (x) 350 mm, breadth (y) 300 mm. Thickness unchanged.
+       Set both to 0.001 if the CAD is fixed later. -->
+  <xacro:property name="chassis_sx" value="${0.001*350/275}" />
+  <xacro:property name="chassis_sy" value="${0.001*300/275}" />
+  <!-- Measured diameter (mm) of the CAD wheel mesh (extents of left_wheel_1.stl). 65 is an estimate from the RViz screenshot: replace with the measured value. -->
+  <xacro:property name="wheel_mesh_diam_mm" value="65.0" />
+  <!-- Wheel scale so the final wheel is 70 mm. Applied to x and z only (radius), width is unchanged. -->
+  <xacro:property name="wheel_k" value="${70.0/wheel_mesh_diam_mm}" />
+  <!-- Wheel separation (centre to centre of the two 70 mm wheels) = 0.36 m. Wheels sit at y = +/-0.18, outside the 0.30 m plate (edge at y = +/-0.15).
+       Original CAD wheel centres were at y = +0.150984 (left) and -0.152996 (right); the motors move with the wheels. -->
+  <xacro:property name="wheel_sep" value="0.36" />
+  <xacro:property name="left_shift" value="${wheel_sep/2-0.150984}" />
+  <xacro:property name="right_shift" value="${wheel_sep/2-0.152996}" />
+  <!-- Layout on the scaled plate (x from about -0.111 to 0.239). Shifts are along x, relative to the original CAD position.
+       arm_dx: moves the whole arm assembly (negative = backward, nearer the wheel axle at x = -0.034).
+       lidar_dx: moves the lidar forward; 0.05 keeps the same distance to the front edge as in the original 275 mm CAD. -->
+  <xacro:property name="arm_dx" value="-0.02" />
+  <xacro:property name="lidar_dx" value="0.05" />
+
+  <link name="base_footprint" />
+  <joint name="base_footprint_joint" type="fixed">
+    <!-- Wheel axle is 0.0149 m below base_link (from the wheel joint/visual offsets); wheel radius 0.035 m.
+         Ground = 0.035 + 0.0149 = ~0.050 m below base_link. Verify in RViz/Gazebo. -->
+    <origin xyz="0 0 0.050" rpy="0 0 0" />
+    <parent link="base_footprint" />
+    <child link="base_link" />
+  </joint>
+
+  <link name="base_link">
+    <inertial>
+      <!-- COM x and y scaled by 1.2727; inertia scaled by 1.2727^2 = 1.62 -->
+      <origin xyz="0.0636 -0.0017 -5.9620022413316986e-05" rpy="0 0 0" />
+      <mass value="4.215731477146583" />
+      <inertia ixx="0.0316" iyy="0.0431" izz="0.0747" ixy="2.1e-05" iyz="0.0" ixz="0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/base_link.stl" scale="${chassis_sx} ${chassis_sy} 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/base_link.stl" scale="${chassis_sx} ${chassis_sy} 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="right_gear_motor_1">
+    <inertial>
+      <origin xyz="-0.05178157177876086 -0.13040186977819251 0.12519595322669752" rpy="0 0 0" />
+      <mass value="0.1866037705743928" />
+      <inertia ixx="1.2e-05" iyy="6.6e-05" izz="6.4e-05" ixy="-1e-06" iyz="0.0" ixz="0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.0375 -0.002112 0.140064" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/right_gear_motor_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.0375 -0.002112 0.140064" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/right_gear_motor_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="left_gear_motor_1">
+    <inertial>
+      <origin xyz="-0.053781571778760855 0.12416646197038111 -0.12968404598084068" rpy="0 0 0" />
+      <mass value="0.1866037705743928" />
+      <inertia ixx="1.2e-05" iyy="6.6e-05" izz="6.4e-05" ixy="1e-06" iyz="0.0" ixz="-0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.0375 -0.002112 -0.114816" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/left_gear_motor_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.0375 -0.002112 -0.114816" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/left_gear_motor_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="arm_base_link_1">
+    <inertial>
+      <origin xyz="0.04219608322687623 -0.034999688813968116 0.022210154069325867" rpy="0 0 0" />
+      <mass value="0.7043648518485409" />
+      <inertia ixx="0.000939" iyy="0.001008" izz="0.001523" ixy="0.0" iyz="0.0" ixz="3e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0.042 -0.035401 -0.003495" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/arm_base_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="0.042 -0.035401 -0.003495" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/arm_base_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="lidar_link_1">
+    <inertial>
+      <origin xyz="-0.09006048558199642 0.006527448933795953 0.005353907536845268" rpy="0 0 0" />
+      <mass value="0.5737084736169699" />
+      <inertia ixx="0.000249" iyy="0.000483" izz="0.000565" ixy="-5e-06" iyz="-3e-06" ixz="-5.1e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.206995 0.005001 -0.022876" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/lidar_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.206995 0.005001 -0.022876" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/lidar_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="waist_link_1">
+    <inertial>
+      <origin xyz="-0.005206635705247855 0.006918161935994728 0.01863942502809244" rpy="0 0 0" />
+      <mass value="0.5291367202831168" />
+      <inertia ixx="0.000351" iyy="0.000485" izz="0.000438" ixy="2e-06" iyz="-4e-05" ixz="7.1e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.0 -0.000401 -0.059495" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/waist_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.0 -0.000401 -0.059495" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/waist_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="left_wheel_1">
+    <inertial>
+      <origin xyz="0.000000 0.008127 0.000026" rpy="0 0 0" />
+      <mass value="0.16801045114126706" />
+      <inertia ixx="${6.8e-05*wheel_k*wheel_k}" iyy="${0.000114*wheel_k*wheel_k}" izz="${6.8e-05*wheel_k*wheel_k}" ixy="0.0" iyz="0.0" ixz="0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="${0.034350*wheel_k} -0.150984 ${0.014894*wheel_k}" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/left_wheel_1.stl" scale="${0.001*wheel_k} 0.001 ${0.001*wheel_k}" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="${0.034350*wheel_k} -0.150984 ${0.014894*wheel_k}" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/left_wheel_1.stl" scale="${0.001*wheel_k} 0.001 ${0.001*wheel_k}" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="right_wheel_1">
+    <inertial>
+      <origin xyz="0.000000 -0.008127 -0.000026" rpy="0 0 0" />
+      <mass value="0.16801045114126706" />
+      <inertia ixx="${6.8e-05*wheel_k*wheel_k}" iyy="${0.000114*wheel_k*wheel_k}" izz="${6.8e-05*wheel_k*wheel_k}" ixy="-0.0" iyz="0.0" ixz="-0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="${0.032350*wheel_k} 0.152996 ${0.014842*wheel_k}" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/right_wheel_1.stl" scale="${0.001*wheel_k} 0.001 ${0.001*wheel_k}" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="${0.032350*wheel_k} 0.152996 ${0.014842*wheel_k}" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/right_wheel_1.stl" scale="${0.001*wheel_k} 0.001 ${0.001*wheel_k}" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="shoulder_link_1">
+    <inertial>
+      <origin xyz="0.0005347085349754997 -0.007911869727558059 0.05286344840975471" rpy="0 0 0" />
+      <mass value="0.4764598948036751" />
+      <inertia ixx="0.000773" iyy="0.000809" izz="7e-05" ixy="-2e-06" iyz="-0.0" ixz="0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="0.014148 -0.003455 -0.103775" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/shoulder_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="0.014148 -0.003455 -0.103775" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/shoulder_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="elbow_link_1">
+    <inertial>
+      <origin xyz="0.0442078872139485 0.008679185849330183 2.8203514355257253e-05" rpy="0 0 0" />
+      <mass value="0.3793018917487677" />
+      <inertia ixx="7.1e-05" iyy="0.000447" izz="0.000423" ixy="-2.3e-05" iyz="-0.0" ixz="-1e-06" />
+    </inertial>
+    <visual>
+      <origin xyz="0.014148 -0.003455 -0.216525" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/elbow_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="0.014148 -0.003455 -0.216525" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/elbow_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wrist_roll_link_1">
+    <inertial>
+      <origin xyz="0.01806525247126929 -0.004256122116669394 0.0050298665243059815" rpy="0 0 0" />
+      <mass value="0.11809299128853043" />
+      <inertia ixx="1.8e-05" iyy="3.6e-05" izz="2.8e-05" ixy="3e-06" iyz="0.0" ixz="0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.080016 -0.015326 -0.211225" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/wrist_roll_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.080016 -0.015326 -0.211225" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/wrist_roll_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wrist_pitch_link_1">
+    <inertial>
+      <origin xyz="0.025404283552379253 0.0070013983172860774 0.00665992260254078" rpy="0 0 0" />
+      <mass value="0.12525982922438417" />
+      <inertia ixx="3.1e-05" iyy="5.2e-05" izz="7.1e-05" ixy="-1.6e-05" iyz="-4e-06" ixz="-1e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.108897 -0.003229 -0.216182" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/wrist_pitch_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.108897 -0.003229 -0.216182" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/wrist_pitch_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="gripper_2">
+    <inertial>
+      <origin xyz="0.026082896432781416 -0.001694546852886794 -0.004196316649510645" rpy="0 0 0" />
+      <mass value="0.03530789973538108" />
+      <inertia ixx="1e-06" iyy="1.1e-05" izz="1.1e-05" ixy="2e-06" iyz="0.0" ixz="-0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.177947 -0.000582 -0.23033" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gripper_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.177947 -0.000582 -0.23033" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gripper_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="gripper_1">
+    <inertial>
+      <origin xyz="0.025616027343935838 0.005210982039238893 -0.004174527592498062" rpy="0 0 0" />
+      <mass value="0.03530789973538108" />
+      <inertia ixx="1e-06" iyy="1.1e-05" izz="1.1e-05" ixy="-3e-06" iyz="-0.0" ixz="-0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.176244 -0.025662 -0.234407" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gripper_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.176244 -0.025662 -0.234407" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gripper_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="gear2_1">
+    <inertial>
+      <origin xyz="0.005270711808307099 0.0008222694466242081 0.002014299249630924" rpy="0 0 0" />
+      <mass value="0.01905515286062187" />
+      <inertia ixx="1e-06" iyy="3e-06" izz="3e-06" ixy="-0.0" iyz="-0.0" ixz="-0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.147267 0.00149 -0.230254" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gear2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.147267 0.00149 -0.230254" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gear2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="castor_wheel_link_1">
+    <inertial>
+      <origin xyz="-0.015367923801979516 -0.0036190171478333614 -0.000837592038364629" rpy="0 0 0" />
+      <mass value="0.02858990905430158" />
+      <inertia ixx="5e-06" iyy="8e-06" izz="5e-06" ixy="-0.0" iyz="0.0" ixz="2e-06" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.1775 -0.002112 0.025124" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/castor_wheel_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.1775 -0.002112 0.025124" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/castor_wheel_link_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="gear1_1">
+    <inertial>
+      <origin xyz="0.005120301203902389 0.0007984542583180133 0.002014375997690554" rpy="0 0 0" />
+      <mass value="0.0196126693177059" />
+      <inertia ixx="1e-06" iyy="3e-06" izz="3e-06" ixy="-0.0" iyz="-0.0" ixz="-0.0" />
+    </inertial>
+    <visual>
+      <origin xyz="-0.145573 -0.023603 -0.230331" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gear1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin xyz="-0.145573 -0.023603 -0.230331" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="file://$(find ROS_description)/meshes/gear1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="right_motor_joint" type="fixed">
+    <origin xyz="0.0375 ${0.002112-right_shift} -0.140064" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="right_gear_motor_1" />
+  </joint>
+
+  <joint name="left_motor_joint" type="fixed">
+    <origin xyz="0.0375 ${0.002112+left_shift} 0.114816" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="left_gear_motor_1" />
+  </joint>
+
+  <joint name="base_arm_joint" type="fixed">
+    <origin xyz="${-0.042+arm_dx} 0.035401 0.003495" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="arm_base_link_1" />
+  </joint>
+
+  <joint name="lidar_joint" type="fixed">
+    <origin xyz="${0.206995+lidar_dx} -0.005001 0.022876" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="lidar_link_1" />
+  </joint>
+
+  <joint name="arm_base_joint" type="continuous">
+    <origin xyz="0.042 -0.035 0.056" rpy="0 0 0" />
+    <parent link="arm_base_link_1" />
+    <child link="waist_link_1" />
+    <axis xyz="0.0 -0.0 1.0" />
+  </joint>
+
+  <joint name="left_wheel_joint" type="continuous">
+    <origin xyz="-0.071850 0.148872 -0.129710" rpy="0 0 0" />
+    <parent link="left_gear_motor_1" />
+    <child link="left_wheel_1" />
+    <axis xyz="-0.0 1.0 0.0" />
+  </joint>
+
+  <joint name="right_wheel_joint" type="continuous">
+    <origin xyz="-0.069850 -0.155108 0.125222" rpy="0 0 0" />
+    <parent link="right_gear_motor_1" />
+    <child link="right_wheel_1" />
+    <axis xyz="0.0 1.0 0.0" />
+  </joint>
+
+  <joint name="shoulder_joint" type="revolute">
+    <origin xyz="-0.014148 0.003054 0.04428" rpy="0 0 0" />
+    <parent link="waist_link_1" />
+    <child link="shoulder_link_1" />
+    <axis xyz="0.067374 -0.997728 0.0" />
+    <limit upper="1.745329" lower="-1.832596" effort="100.0" velocity="100.0" />
+  </joint>
+
+  <joint name="elbow_joint" type="revolute">
+    <origin xyz="0.0 0.0 0.11275" rpy="0 0 0" />
+    <parent link="shoulder_link_1" />
+    <child link="elbow_link_1" />
+    <axis xyz="-0.067374 0.997728 0.0" />
+    <limit upper="1.134464" lower="-2.268928" effort="100.0" velocity="100.0" />
+  </joint>
+
+  <joint name="wrist_roll_joint" type="continuous">
+    <origin xyz="0.094164 0.011871 -0.0053" rpy="0 0 0" />
+    <parent link="elbow_link_1" />
+    <child link="wrist_roll_link_1" />
+    <axis xyz="0.997728 0.067374 -0.0" />
+  </joint>
+
+  <joint name="wrist_pitch_joint" type="revolute">
+    <origin xyz="0.028881 -0.012097 0.004957" rpy="0 0 0" />
+    <parent link="wrist_roll_link_1" />
+    <child link="wrist_pitch_link_1" />
+    <axis xyz="0.067374 -0.997723 -0.003081" />
+    <limit upper="0.349066" lower="-3.490659" effort="100.0" velocity="100.0" />
+  </joint>
+
+  <joint name="gear1_joint" type="fixed">
+    <origin xyz="0.03068 0.002072 7.6e-05" rpy="0 0 0" />
+    <parent link="gear2_1" />
+    <child link="gripper_2" />
+  </joint>
+
+  <joint name="gear2_joint" type="fixed">
+    <origin xyz="0.030671 0.002059 0.004076" rpy="0 0 0" />
+    <parent link="gear1_1" />
+    <child link="gripper_1" />
+  </joint>
+
+  <joint name="right_gripper_joint" type="revolute">
+    <origin xyz="0.03837 -0.004719 0.014072" rpy="0 0 0" />
+    <parent link="wrist_pitch_link_1" />
+    <child link="gear2_1" />
+    <axis xyz="-0.00227 -0.003242 0.999992" />
+    <!-- Increased model opening range to 120 degrees; verify jaw clearance and real servo limits. -->
+    <limit upper="0.0" lower="-2.094395" effort="100.0" velocity="100.0" />
+  </joint>
+
+  <joint name="castor_wheel_joint" type="fixed">
+    <!-- Moved forward from 0.1775 to 0.22 to sit nearer the front edge of the scaled 350 mm plate -->
+    <origin xyz="0.22 0.002112 -0.025124" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="castor_wheel_link_1" />
+  </joint>
+
+  <joint name="left_gripper_joint" type="revolute">
+    <origin xyz="0.036676 0.020374 0.014149" rpy="0 0 0" />
+    <parent link="wrist_pitch_link_1" />
+    <child link="gear1_1" />
+    <axis xyz="-0.00227 -0.003242 0.999992" />
+    <limit upper="2.094395" lower="0.0" effort="100.0" velocity="100.0" />
+    <mimic joint="right_gripper_joint" multiplier="-1.0" offset="0.0" />
+  </joint>
+</robot>

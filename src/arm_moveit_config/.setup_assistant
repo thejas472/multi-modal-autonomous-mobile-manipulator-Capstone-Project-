@@ -1,0 +1,25 @@
+moveit_setup_assistant_config:
+  urdf:
+    package: ROS_description
+    relative_path: urdf/ROS.xacro
+  srdf:
+    relative_path: config/ROS.srdf
+  package_settings:
+    author_name: thejaskm
+    author_email: thejas472@gmail.com
+    generated_timestamp: 1793256786
+  control_xacro:
+    command:
+      - position
+    state:
+      - position
+      - velocity
+  modified_urdf:
+    xacros:
+      - control_xacro
+  control_xacro:
+    command:
+      - position
+    state:
+      - position
+      - velocity
